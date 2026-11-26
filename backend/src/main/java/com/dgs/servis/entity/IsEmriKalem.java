@@ -65,7 +65,7 @@ public class IsEmriKalem {
 	}
 
 	/** Adet × birim fiyat. */
-	BigDecimal tutar() {
+	public BigDecimal tutar() {
 		return birimFiyat.multiply(BigDecimal.valueOf(adet));
 	}
 
