@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
@@ -201,6 +202,59 @@ class IsEmriTest {
 				.isInstanceOf(IsEmriDurumuUygunDegilException.class)
 				.hasMessageContaining(durum);
 		assertThat(isEmri.getKalemler()).hasSize(1);
+	}
+
+	@Test
+	void acikIsEmriKapatilirDurumVeKapanisZamaniYazilir() {
+		IsEmri isEmri = acikIsEmri();
+		OffsetDateTime zaman = OffsetDateTime.parse("2026-11-27T10:15:30+03:00");
+
+		isEmri.kapat(zaman);
+
+		assertThat(isEmri.getDurum()).isEqualTo(IsEmriDurumu.KAPANDI);
+		assertThat(isEmri.getKapanisZamani()).isEqualTo(zaman);
+	}
+
+	@Test
+	void kapananIsEmrineParcaEklenemez() {
+		IsEmri isEmri = acikIsEmri();
+		isEmri.kapat(OffsetDateTime.now());
+
+		assertThatThrownBy(() -> isEmri.kalemEkle(1L, 1, BigDecimal.TEN))
+				.isInstanceOf(IsEmriDurumuUygunDegilException.class)
+				.hasMessageContaining("KAPANDI");
+		assertThat(isEmri.getKalemler()).isEmpty();
+	}
+
+	@ParameterizedTest(name = "durum={0}")
+	@ValueSource(strings = { "KAPANDI", "IPTAL" })
+	void acikOlmayanIsEmriKapatilamazVeDurumuDegismez(String durum) {
+		IsEmri isEmri = acikIsEmri();
+		ReflectionTestUtils.setField(isEmri, "durum", IsEmriDurumu.valueOf(durum));
+
+		assertThatThrownBy(() -> isEmri.kapat(OffsetDateTime.now()))
+				.isInstanceOf(IsEmriDurumuUygunDegilException.class)
+				.hasMessageContaining(durum);
+		assertThat(isEmri.getDurum()).isEqualTo(IsEmriDurumu.valueOf(durum));
+		assertThat(isEmri.getKapanisZamani()).isNull();
+	}
+
+	@Test
+	void ikinciKezKapatmaIlkKapanisZamaniniKorur() {
+		IsEmri isEmri = acikIsEmri();
+		OffsetDateTime ilk = OffsetDateTime.parse("2026-11-27T10:00:00+03:00");
+		isEmri.kapat(ilk);
+
+		assertThatThrownBy(() -> isEmri.kapat(ilk.plusHours(5))).isInstanceOf(IsEmriDurumuUygunDegilException.class);
+		assertThat(isEmri.getKapanisZamani()).isEqualTo(ilk);
+	}
+
+	@Test
+	void bosKapanisZamaniNullPointerFirlatirVeIsEmriAcikKalir() {
+		IsEmri isEmri = acikIsEmri();
+
+		assertThatThrownBy(() -> isEmri.kapat(null)).isInstanceOf(NullPointerException.class);
+		assertThat(isEmri.getDurum()).isEqualTo(IsEmriDurumu.ACIK);
 	}
 
 	@Test
