@@ -114,6 +114,18 @@ cd backend
 
 Varsayılan veritabanı ayarları `.env.example` dosyasındadır. Değiştirmek için dosyayı `.env` olarak kopyalayın.
 
+### Tomcat üzerinde çalıştırma (Application Server)
+
+Uygulama bir WAR dosyası olarak paketlenir ve Apache Tomcat 11'e yayınlanır. Spring Boot 4 (Spring 7) Servlet 6.1 gerektirdiği için Tomcat 10 değil 11 kullanılır. Tek komut yeterlidir:
+
+```bash
+docker compose --profile tomcat up --build
+```
+
+`backend/Dockerfile` iki aşamalıdır: önce Maven ile WAR derlenir, sonra WAR `ROOT.war` adıyla Tomcat'in `webapps` klasörüne konur. Böylece uygulama `/` adresinde yayınlanır. Veritabanı bağlantısı `docker-compose.yml` içindeki ortam değişkenleriyle verilir. Adresler yukarıdakiyle aynıdır (`http://localhost:8080/swagger-ui.html`). Durdurmak için `docker compose --profile tomcat down`.
+
+`ServletInitializer` sınıfı, WAR'ın Tomcat içinde Spring'i başlatmasını sağlar. `spring-boot-starter-tomcat` bağımlılığı `provided` kapsamındadır: gömülü Tomcat WAR'a konmaz, sunucunun kendi Tomcat'i kullanılır.
+
 ## Testler
 
 ```bash
