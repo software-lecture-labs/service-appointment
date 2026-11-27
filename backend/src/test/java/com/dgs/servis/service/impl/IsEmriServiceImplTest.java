@@ -8,6 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
@@ -31,8 +35,13 @@ import com.dgs.servis.entity.IsEmriDurumu;
 import com.dgs.servis.entity.Parca;
 import com.dgs.servis.exception.IsEmriDurumuUygunDegilException;
 import com.dgs.servis.exception.KayitBulunamadiException;
+import com.dgs.servis.dto.isemri.FaturaYaniti;
+import com.dgs.servis.entity.Fatura;
+import com.dgs.servis.exception.YetersizStokException;
+import com.dgs.servis.mapper.FaturaMapper;
 import com.dgs.servis.mapper.IsEmriMapper;
 import com.dgs.servis.repository.AracRepository;
+import com.dgs.servis.repository.FaturaRepository;
 import com.dgs.servis.repository.IsEmriRepository;
 import com.dgs.servis.repository.ParcaRepository;
 
@@ -45,6 +54,7 @@ class IsEmriServiceImplTest {
 
 	private static final long ISEMRI_ID = 1L;
 	private static final long PARCA_ID = 5L;
+	private static final Clock SABIT_SAAT = Clock.fixed(Instant.parse("2026-11-27T07:15:30Z"), ZoneOffset.UTC);
 
 	@Mock
 	private IsEmriRepository isEmriRepository;
@@ -55,11 +65,15 @@ class IsEmriServiceImplTest {
 	@Mock
 	private ParcaRepository parcaRepository;
 
+	@Mock
+	private FaturaRepository faturaRepository;
+
 	private IsEmriServiceImpl servis;
 
 	@BeforeEach
 	void kur() {
-		servis = new IsEmriServiceImpl(isEmriRepository, aracRepository, parcaRepository, new IsEmriMapper());
+		servis = new IsEmriServiceImpl(isEmriRepository, aracRepository, parcaRepository, faturaRepository,
+				new IsEmriMapper(), new FaturaMapper(), SABIT_SAAT);
 	}
 
 	private static Parca parca(int stok, String fiyat) {
@@ -68,8 +82,11 @@ class IsEmriServiceImplTest {
 		return parca;
 	}
 
+	/** Veritabanından okunmuş gibi numarası olan açık iş emri. */
 	private static IsEmri acikIsEmri() {
-		return new IsEmri(7L, "Periyodik bakım", new BigDecimal("100.00"));
+		IsEmri isEmri = new IsEmri(7L, "Periyodik bakım", new BigDecimal("100.00"));
+		ReflectionTestUtils.setField(isEmri, "id", ISEMRI_ID);
+		return isEmri;
 	}
 
 	/** Sınır değerler + her çalışmada yeniden üretilen rastgele (adet, fiyat) çiftleri. */
@@ -197,6 +214,112 @@ class IsEmriServiceImplTest {
 				.isInstanceOf(KayitBulunamadiException.class)
 				.hasMessageContaining("404");
 		assertThat(isEmri.getKalemler()).isEmpty();
+	}
+
+	private static Parca parcaIdli(long id, int stok, String fiyat) {
+		Parca parca = new Parca("P-" + id, "Parça " + id, stok, new BigDecimal(fiyat));
+		ReflectionTestUtils.setField(parca, "id", id);
+		return parca;
+	}
+
+	@Test
+	void kapat_stoklariDuserFaturaKesilirVeIsEmriKapanir() {
+		IsEmri isEmri = acikIsEmri();
+		isEmri.kalemEkle(5L, 3, new BigDecimal("10.00"));
+		isEmri.kalemEkle(6L, 2, new BigDecimal("20.50"));
+		Parca birinci = parcaIdli(5L, 10, "10.00");
+		Parca ikinci = parcaIdli(6L, 4, "20.50");
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(isEmri));
+		when(parcaRepository.kilitleyerekGetirHepsi(List.of(5L, 6L))).thenReturn(List.of(birinci, ikinci));
+		when(faturaRepository.sonrakiFaturaSayisi()).thenReturn(42L);
+		when(faturaRepository.save(any(Fatura.class))).thenAnswer(cagri -> cagri.getArgument(0));
+
+		FaturaYaniti fatura = servis.kapat(ISEMRI_ID);
+
+		assertThat(birinci.getStokAdedi()).isEqualTo(7);
+		assertThat(ikinci.getStokAdedi()).isEqualTo(2);
+		assertThat(fatura.faturaNo()).isEqualTo("F-2026-000042");
+		assertThat(fatura.parcaTutari()).isEqualByComparingTo("71.00");
+		assertThat(fatura.iscilikTutari()).isEqualByComparingTo("100.00");
+		assertThat(fatura.toplamTutar()).isEqualByComparingTo("171.00");
+		assertThat(fatura.kesimZamani().toInstant()).isEqualTo(Instant.parse("2026-11-27T07:15:30Z"));
+		assertThat(isEmri.getDurum()).isEqualTo(IsEmriDurumu.KAPANDI);
+		assertThat(isEmri.getKapanisZamani()).isEqualTo(fatura.kesimZamani());
+	}
+
+	@ParameterizedTest(name = "adet={0}, fiyat={1}")
+	@MethodSource("adetVeFiyatlar")
+	void kapat_faturaToplaminiAdetCarpiFiyatArtiIscilikOlarakHesaplar(int adet, String fiyat) {
+		IsEmri isEmri = acikIsEmri();
+		isEmri.kalemEkle(PARCA_ID, adet, new BigDecimal(fiyat));
+		Parca parca = parcaIdli(PARCA_ID, adet, fiyat);
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(isEmri));
+		when(parcaRepository.kilitleyerekGetirHepsi(List.of(PARCA_ID))).thenReturn(List.of(parca));
+		when(faturaRepository.sonrakiFaturaSayisi()).thenReturn(1L);
+		when(faturaRepository.save(any(Fatura.class))).thenAnswer(cagri -> cagri.getArgument(0));
+
+		FaturaYaniti fatura = servis.kapat(ISEMRI_ID);
+
+		BigDecimal beklenenParca = new BigDecimal(fiyat).multiply(BigDecimal.valueOf(adet));
+		assertThat(fatura.parcaTutari()).isEqualByComparingTo(beklenenParca);
+		assertThat(fatura.toplamTutar()).isEqualByComparingTo(beklenenParca.add(new BigDecimal("100.00")));
+		assertThat(parca.getStokAdedi()).isZero();
+	}
+
+	@Test
+	void kapat_kalemsizIsEmriYalnizcaIscilikFaturalarVeParcalariKilitlemez() {
+		IsEmri isEmri = acikIsEmri();
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(isEmri));
+		when(faturaRepository.sonrakiFaturaSayisi()).thenReturn(7L);
+		when(faturaRepository.save(any(Fatura.class))).thenAnswer(cagri -> cagri.getArgument(0));
+
+		FaturaYaniti fatura = servis.kapat(ISEMRI_ID);
+
+		assertThat(fatura.parcaTutari()).isEqualByComparingTo("0");
+		assertThat(fatura.toplamTutar()).isEqualByComparingTo("100.00");
+		assertThat(isEmri.getDurum()).isEqualTo(IsEmriDurumu.KAPANDI);
+		verify(parcaRepository, never()).kilitleyerekGetirHepsi(any());
+	}
+
+	@Test
+	void kapat_birParcaninStoguYetersizseHataFirlatirVeFaturaKesmez() {
+		IsEmri isEmri = acikIsEmri();
+		isEmri.kalemEkle(5L, 3, new BigDecimal("10.00"));
+		isEmri.kalemEkle(6L, 2, new BigDecimal("20.50"));
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(isEmri));
+		when(parcaRepository.kilitleyerekGetirHepsi(List.of(5L, 6L)))
+				.thenReturn(List.of(parcaIdli(5L, 10, "10.00"), parcaIdli(6L, 1, "20.50")));
+
+		assertThatThrownBy(() -> servis.kapat(ISEMRI_ID))
+				.isInstanceOf(YetersizStokException.class)
+				.hasMessageContaining("P-6");
+		verify(faturaRepository, never()).save(any());
+	}
+
+	@Test
+	void kapat_olmayanIsEmriIcinKayitBulunamadiFirlatirVeHicbirSeyeDokunmaz() {
+		when(isEmriRepository.kilitleyerekGetir(99L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> servis.kapat(99L))
+				.isInstanceOf(KayitBulunamadiException.class)
+				.hasMessageContaining("99");
+		verify(parcaRepository, never()).kilitleyerekGetirHepsi(any());
+		verify(faturaRepository, never()).save(any());
+	}
+
+	@ParameterizedTest(name = "durum={0}")
+	@ValueSource(strings = { "KAPANDI", "IPTAL" })
+	void kapat_acikOlmayanIsEmriniReddederVeStokVeFaturayaDokunmaz(String durum) {
+		IsEmri isEmri = acikIsEmri();
+		isEmri.kalemEkle(5L, 3, new BigDecimal("10.00"));
+		ReflectionTestUtils.setField(isEmri, "durum", IsEmriDurumu.valueOf(durum));
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(isEmri));
+
+		assertThatThrownBy(() -> servis.kapat(ISEMRI_ID))
+				.isInstanceOf(IsEmriDurumuUygunDegilException.class)
+				.hasMessageContaining(durum);
+		verify(parcaRepository, never()).kilitleyerekGetirHepsi(any());
+		verify(faturaRepository, never()).save(any());
 	}
 
 	@ParameterizedTest(name = "durum={0}")
