@@ -96,6 +96,34 @@ controller  →  service (arayüz + implementasyon)  →  repository  →  Postg
 - **repository:** Spring Data JPA ile veri erişimi.
 - **exception:** Uygulamaya özel hatalar ve tek tip hata yanıtı.
 
+### Neden katmanlı mimari?
+
+**Seçtik, çünkü:** iş akışı net ve CRUD ağırlıklı (randevu, iş emri, stok, fatura). Katmanlı yapı iki kişilik ekipte işi modüllere bölmeyi kolaylaştırdı: her katmanın sorumluluğu belli, ekip üyeleri birbirinin dosyasına dokunmadan çalışabiliyor. Transaction sınırı service katmanında olduğu için iş emrini kapatma gibi çok adımlı işlemler tek yerde ve tek transaction'da yönetiliyor. Spring Boot de bu yapıyı doğrudan destekliyor.
+
+**Değerlendirdiğimiz alternatifler:**
+
+| Alternatif | Neden seçmedik |
+|---|---|
+| **Heksagonal (ports and adapters) mimari** | Alan mantığını dış dünyadan tamamen ayırmak için güçlü, ama bu projede dış sistem çeşitliliği yok (tek veritabanı, tek REST arayüzü). Ek port/adapter sınıfları faydadan çok kod ve öğrenme yükü getirirdi. |
+| **Tek katman (controller doğrudan repository'yi çağırır)** | Küçük projede en hızlısı, ama iş kuralları ve transaction sınırı controller'a dağılır, birim test için HTTP katmanı gerekir. |
+| **Mikroservis** | İki kişilik ekip ve tek iş alanı için gereksiz karmaşıklık. Aynı işlem dağıtık transaction gerektirirdi (ayrıntı "Bilerek kullanmadıklarımız" bölümünde). |
+
+**Bedeli:** Katmanlar arası dönüşüm (entity ↔ DTO) için ek kod yazılıyor. Service katmanı büyürse içinde çok fazla iş kuralı toplanabilir; bunu entity'lerin kendi kurallarını kendisinin denetlemesiyle (örneğin `Parca` stoğu eksiye düşürmez) dengelemeye çalışıyoruz.
+
+## SOLID ilkeleri
+
+Her ilke için projeden gerçek bir örnek veriyoruz. Uymadığımız ya da zayıf kaldığımız yeri de açıkça yazdık.
+
+| İlke | Projedeki karşılığı |
+|---|---|
+| **S: Tek sorumluluk** | Her sınıf tek iş yapar. `ParcaServiceImpl` iş kurallarını yürütür, `ParcaMapper` entity ↔ DTO dönüşümünü, `ParcaRepository` veri erişimini, `GlobalExceptionHandler` hataları HTTP yanıtına çevirmeyi üstlenir. Controller'da iş kuralı yoktur. |
+| **O: Açık/kapalı** | Yeni bir hata türü eklemek için `GlobalExceptionHandler`'ı değiştirmek gerekmez. Tüm uygulama hataları `UygulamaException` sınıfından türer ve kendi HTTP durumunu ve hata kodunu taşır (örneğin `KayitBulunamadiException`, `YetersizStokException`). Yeni bir alt sınıf yazmak yeterlidir. |
+| **L: Liskov yerine geçme** | Projede kalıtım bilerek az kullanılır. Tek gerçek kalıtım hiyerarşisi `UygulamaException` ve alt sınıflarıdır. `GlobalExceptionHandler`, hangi alt sınıf gelirse gelsin `UygulamaException` olarak işler ve davranışı bozulmaz. Entity'ler arasında kalıtım yoktur, bu ilkenin ihlal edilebileceği başka bir yer yoktur. |
+| **I: Arayüz ayırma** | Her modülün kendine ait küçük bir service arayüzü vardır (`ParcaService`, `MusteriService`, `AracService`, `RandevuService`). Bir controller yalnızca kendi modülünün arayüzüne bağlıdır, kullanmadığı metotları görmez. |
+| **D: Bağımlılığı tersine çevirme** | Controller'lar somut sınıfa değil service arayüzüne bağlıdır. Bağımlılıklar constructor ile verilir (alan enjeksiyonu yok). Bu sayede `ParcaServiceImplTest` servisi Spring ve veritabanı olmadan, sahte repository ile test edebilir. |
+
+**Zayıf kaldığımız yer:** Service arayüzlerinin tek bir implementasyonu var. Arayüz ayrımı şu an esnekliği değil, test edilebilirliği ve bağımlılık yönünü sağlıyor; ikinci bir implementasyon yazmayı gerektiren bir ihtiyacımız çıkmadı.
+
 ## Çalıştırma
 
 Gereksinimler: Java 21, Docker. Maven kurmanız gerekmez, projede Maven Wrapper (`mvnw`) bulunur.
