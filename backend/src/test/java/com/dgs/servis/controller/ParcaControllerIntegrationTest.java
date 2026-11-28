@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,29 +22,26 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.dgs.servis.TestcontainersConfiguration;
 import com.dgs.servis.dto.parca.ParcaSinirlari;
-import com.dgs.servis.repository.ParcaRepository;
 
 /**
  * Parça API'sini gerçek PostgreSQL (Testcontainers) ve Flyway şeması üzerinde uçtan uca test eder.
+ *
+ * <p>Sınıf {@code @Transactional}'dır: MockMvc isteği test ile aynı thread'de çalıştığı için servisin
+ * transaction'ı testinkine katılır ve her test sonunda geri alınır. Test verisi veritabanında kalmaz,
+ * ayrıca tabloyu silmeye gerek de yoktur (ileride parçaya bağlı iş emri kalemleri olsa da silme hatası çıkmaz).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 @Import(TestcontainersConfiguration.class)
 class ParcaControllerIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
-
-	@Autowired
-	private ParcaRepository parcaRepository;
-
-	@BeforeEach
-	void temizle() {
-		parcaRepository.deleteAll();
-	}
 
 	private ResultActions parcaEkle(String kod, int stok) throws Exception {
 		return mockMvc.perform(post("/api/parcalar")
