@@ -11,7 +11,7 @@ Otomotiv yetkili servisleri için servis yönetim sistemi. Müşteriler araçlar
 | Üye | Modüller |
 |---|---|
 | Gökçe Su Aksoy | Parça (stok), İş Emri, Fatura, iş emri kapatma transaction'ı |
-| Sevinç Sude Eker | Müşteri, Araç, Randevu, giriş ve roller |
+| Sevinç Sude Eker | Müşteri, Araç, Randevu |
 
 ## Teknolojiler
 
@@ -57,6 +57,7 @@ Stack trace yalnızca ERROR seviyesinde basılır. Beklenen hatalarda stack trac
 | **Redis (önbellek)** | Veri hacmi ve trafik düşük. Önbellek eklemek, önbellekteki verinin eskimesi (tutarlılık) gibi ek bir sorun getirir. |
 | **Kafka / RabbitMQ** | Modüller aynı uygulama içinde ve senkron çalışıyor. Mesaj kuyruğu, ihtiyacımız olmayan bir altyapı ve işletim yükü getirir. |
 | **Ön yüz (Thymeleaf / React)** | Dönem projesinin kriterleri arasında yok ve elimizdeki süre sınırlı. Süreyi transactional işleme, testlere, statik kod analizine ve Application Server yayınına ayırmayı seçtik. Gerekirse API, Swagger UI üzerinden denenebilir. |
+| **Giriş ve yetkilendirme (Spring Security)** | Dönem projesinin kriterleri arasında yok. Süreyi transactional işleme, testlere, statik kod analizine ve Application Server yayınına ayırmayı seçtik. API şu an kimlik doğrulaması istemez, canlıya alınacaksa eklenmesi gerekir. |
 | **Mikroservis mimarisi** | İki kişilik ekip ve tek bir iş alanı için gereksiz karmaşıklık. Katmanlı bir monolit, transaction'ı tek veritabanında güvenle yönetmemizi sağlıyor. Mikroservislerde aynı işlem dağıtık transaction gerektirirdi. |
 
 ## Çalışma düzeni (Git)
