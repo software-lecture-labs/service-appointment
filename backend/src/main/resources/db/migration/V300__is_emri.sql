@@ -1,5 +1,7 @@
--- arac_id için yabancı anahtar bilinçli olarak yok: araç tablosu ayrı bir modülde (Sude) ve henüz yok.
--- Hazır olduğunda ayrı bir migration ile eklenecek.
+-- Numara V300: Gökçe'nin modülleri V100-V199, Sude'nin modülleri V200-V299. Bu tablo Sude'nin tablolarından
+-- sonra eklendiği için V300+ aralığında; Flyway, en son uygulanan sürümden küçük numaralı migration'ı reddeder.
+-- arac_id için yabancı anahtar bilinçli olarak yok: araç tablosu ayrı bir modülde (Sude).
+-- Ayrı bir migration ile eklenecek.
 CREATE TABLE is_emri (
     id               BIGSERIAL      PRIMARY KEY,
     arac_id          BIGINT         NOT NULL,

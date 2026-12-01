@@ -25,7 +25,7 @@ import com.dgs.servis.entity.Parca;
 
 /**
  * İş emri entity'leri ile Flyway şemasının gerçek PostgreSQL üzerinde birlikte doğru çalıştığını doğrular:
- * saklama, kalem birleştirme, fiyat kopyası ve veritabanı kuralları (V102).
+ * saklama, kalem birleştirme, fiyat kopyası ve veritabanı kuralları (V300).
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

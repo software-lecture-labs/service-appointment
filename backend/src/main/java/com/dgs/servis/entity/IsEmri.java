@@ -40,7 +40,7 @@ import com.dgs.servis.exception.IsEmriDurumuUygunDegilException;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class IsEmri {
 
-	/** Veritabanındaki kolon uzunluğuyla aynı olmalı (V102__is_emri.sql). */
+	/** Veritabanındaki kolon uzunluğuyla aynı olmalı (V300__is_emri.sql). */
 	private static final int ACIKLAMA_UZUNLUGU = 500;
 
 	/** Bir kalemdeki adet için makul üst sınır; DTO doğrulamasındaki sınırla aynı olmalı. */
