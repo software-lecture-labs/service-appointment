@@ -247,6 +247,29 @@ class IsEmriServiceImplTest {
 		assertThat(isEmri.getKapanisZamani()).isEqualTo(fatura.kesimZamani());
 	}
 
+	/** Verilen UTC anında, sahte repository'lerle (kalemsiz iş emri) kapatıp fatura numarasını döndürür. */
+	private String faturaNoUretildigiAnda(String utcAn) {
+		IsEmriServiceImpl servisBuAnda = new IsEmriServiceImpl(isEmriRepository, aracRepository, parcaRepository,
+				faturaRepository, new IsEmriMapper(), new FaturaMapper(),
+				Clock.fixed(Instant.parse(utcAn), ZoneOffset.UTC));
+		when(isEmriRepository.kilitleyerekGetir(ISEMRI_ID)).thenReturn(Optional.of(acikIsEmri()));
+		when(faturaRepository.sonrakiFaturaSayisi()).thenReturn(1L);
+		when(faturaRepository.save(any(Fatura.class))).thenAnswer(cagri -> cagri.getArgument(0));
+		return servisBuAnda.kapat(ISEMRI_ID).faturaNo();
+	}
+
+	@Test
+	void kapat_yilbasiTurkiyeSaatiyleYeniYilinNumarasiniAlir() {
+		// 31 Aralık 21:30 UTC = 1 Ocak 00:30 Türkiye saati
+		assertThat(faturaNoUretildigiAnda("2026-12-31T21:30:00Z")).isEqualTo("F-2027-000001");
+	}
+
+	@Test
+	void kapat_yilSonuTurkiyeSaatiyleBitmedenOnceKendiYilininNumarasiniAlir() {
+		// 31 Aralık 20:59:59 UTC = 31 Aralık 23:59:59 Türkiye saati
+		assertThat(faturaNoUretildigiAnda("2026-12-31T20:59:59Z")).isEqualTo("F-2026-000001");
+	}
+
 	@ParameterizedTest(name = "adet={0}, fiyat={1}")
 	@MethodSource("adetVeFiyatlar")
 	void kapat_faturaToplaminiAdetCarpiFiyatArtiIscilikOlarakHesaplar(int adet, String fiyat) {

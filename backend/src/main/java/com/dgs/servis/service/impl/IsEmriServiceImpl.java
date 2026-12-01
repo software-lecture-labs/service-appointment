@@ -2,6 +2,7 @@ package com.dgs.servis.service.impl;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -33,6 +34,12 @@ import com.dgs.servis.service.IsEmriService;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class IsEmriServiceImpl implements IsEmriService {
+
+	/**
+	 * Fatura numarasındaki yıl, işletmenin yerel saatine göre belirlenir. UTC kullanılsaydı 1 Ocak'ta Türkiye
+	 * saatiyle 00:00-03:00 arasında kesilen faturalar önceki yılın numarasını alırdı.
+	 */
+	private static final ZoneId FATURA_ZAMAN_DILIMI = ZoneId.of("Europe/Istanbul");
 
 	private final IsEmriRepository isEmriRepository;
 	private final AracRepository aracRepository;
@@ -91,7 +98,7 @@ public class IsEmriServiceImpl implements IsEmriService {
 
 		stoklariDus(isEmri.getKalemler());
 
-		String faturaNo = "F-%d-%06d".formatted(simdi.getYear(), faturaRepository.sonrakiFaturaSayisi());
+		String faturaNo = "F-%d-%06d".formatted(simdi.atZoneSameInstant(FATURA_ZAMAN_DILIMI).getYear(), faturaRepository.sonrakiFaturaSayisi());
 		Fatura fatura = faturaRepository.save(new Fatura(isEmri.getId(), faturaNo, isEmri.parcaTutari(),
 				isEmri.getIscilikUcreti(), simdi));
 		return faturaMapper.toYanit(fatura);
