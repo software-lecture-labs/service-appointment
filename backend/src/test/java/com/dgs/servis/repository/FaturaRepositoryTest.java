@@ -21,7 +21,7 @@ import com.dgs.servis.entity.Fatura;
 
 /**
  * Fatura entity'si ile Flyway şemasının gerçek PostgreSQL üzerinde birlikte doğru çalıştığını doğrular:
- * saklama, geniş tutar kolonları, bir iş emrine tek fatura kuralı ve V103 CHECK kısıtları.
+ * saklama, geniş tutar kolonları, bir iş emrine tek fatura kuralı ve V301 CHECK kısıtları.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

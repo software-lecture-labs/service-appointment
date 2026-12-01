@@ -28,7 +28,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Fatura {
 
-	/** Veritabanındaki kolon uzunluğuyla aynı olmalı (V103__fatura.sql). */
+	/** Veritabanındaki kolon uzunluğuyla aynı olmalı (V301__fatura.sql). */
 	private static final int FATURA_NO_UZUNLUGU = 20;
 
 	private static final int KOLON_PRECISION = Tutar.TOPLAM_TAM_BASAMAK + Tutar.ONDALIK_BASAMAK;
