@@ -113,7 +113,9 @@
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
 			<plugin>
-				<!-- Test kapsamasını ölçer. verify aşamasında target/site/jacoco/jacoco.xml üretir; Sonar bu raporu otomatik okur. -->
+				<!-- Test kapsamasını ölçer. verify aşamasında target/site/jacoco/jacoco.xml üretir; Sonar bu raporu otomatik okur.
+				     Sürüm bilerek yazılmadı: spring-boot-starter-parent bu eklentinin sürümünü yönetir (şu an 0.8.16) ve Boot
+				     sürümüyle birlikte günceller. Burada ayrıca sabitlemek, Boot yükseltilince iki sürümü elle uyumlu tutmayı gerektirir. -->
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<executions>
