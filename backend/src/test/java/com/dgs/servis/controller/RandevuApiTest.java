@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Import(TestcontainersConfiguration.class)
 @Transactional
 class RandevuApiTest {
-        
+
     @Autowired
     private MockMvc mvc;
 
@@ -56,9 +56,9 @@ class RandevuApiTest {
         randevuGonder(aracId, yarin)
                 .andExpect(status().isCreated())
                 .andExpect(result -> {
-    Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
-    assertEquals("/api/randevular/" + id, result.getResponse().getHeader("Location"));
-})
+                    Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+                    assertEquals("/api/randevular/" + id, result.getResponse().getHeader("Location"));
+                })
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.aracId").value(aracId))
                 .andExpect(jsonPath("$.servisTalebi").value("Periyodik bakım"));
@@ -110,6 +110,7 @@ class RandevuApiTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.kod").value("KAYIT_BULUNAMADI"));
     }
+
     @Test
     void ayniAracVeSaatteIkinciAktifRandevuOlusturulamaz() throws Exception {
         Long aracId = aracOlustur();
@@ -121,6 +122,7 @@ class RandevuApiTest {
         randevuGonder(aracId, zaman)
                 .andExpect(status().isConflict());
     }
+
     @Test
     void iptalEdilenRandevununSaatineYenidenRandevuAlinabilir() throws Exception {
         Long aracId = aracOlustur();
@@ -135,9 +137,9 @@ class RandevuApiTest {
         mvc.perform(patch("/api/randevular/{id}/iptal", randevuId))
 
                 .andExpect(status().isOk());
-                        entityManager.flush();
+        entityManager.flush();
         entityManager.clear();
-                        mvc.perform(get("/api/randevular/{id}", randevuId))
+        mvc.perform(get("/api/randevular/{id}", randevuId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.durum").value("IPTAL_EDILDI"));
 
@@ -225,6 +227,7 @@ class RandevuApiTest {
                 "34AB" + benzersizDeger.substring(0, 8), "Volkswagen", "Golf", musteri);
         return aracRepository.save(arac).getId();
     }
+
     private ResultActions randevuGonder(Long aracId, OffsetDateTime zaman) throws Exception {
         String istek = """
                 {

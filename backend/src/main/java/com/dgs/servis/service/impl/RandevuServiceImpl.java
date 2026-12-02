@@ -4,18 +4,18 @@ import com.dgs.servis.dto.RandevuOlusturRequest;
 import com.dgs.servis.dto.RandevuResponse;
 import com.dgs.servis.entity.Arac;
 import com.dgs.servis.entity.Randevu;
+import com.dgs.servis.exception.GecersizSiralamaAlaniException;
 import com.dgs.servis.exception.KayitBulunamadiException;
+import com.dgs.servis.exception.KayitZatenVarException;
 import com.dgs.servis.repository.AracRepository;
 import com.dgs.servis.repository.RandevuRepository;
 import com.dgs.servis.service.RandevuService;
-import com.dgs.servis.exception.GecersizSiralamaAlaniException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.dgs.servis.exception.KayitZatenVarException;
-import org.hibernate.exception.ConstraintViolationException;
-import org.springframework.dao.DataIntegrityViolationException;
 
 @Service
 public class RandevuServiceImpl implements RandevuService {
@@ -38,18 +38,18 @@ public class RandevuServiceImpl implements RandevuService {
 
         Randevu randevu = new Randevu(arac, request.randevuZamani(), request.servisTalebi());
         try {
-    return yanitaDonustur(randevuRepository.saveAndFlush(randevu));
-} catch (DataIntegrityViolationException ex) {
-    for (Throwable neden = ex.getCause(); neden != null; neden = neden.getCause()) {
-        if (neden instanceof ConstraintViolationException ihlal
-                && "uq_randevular_aktif_arac_zaman".equals(ihlal.getConstraintName())) {
-            throw new KayitZatenVarException(
-                    "Bu araç için aynı saatte aktif bir randevu zaten var.");
-        }
-    }
+            return yanitaDonustur(randevuRepository.saveAndFlush(randevu));
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable neden = ex.getCause(); neden != null; neden = neden.getCause()) {
+                if (neden instanceof ConstraintViolationException ihlal
+                        && "uq_randevular_aktif_arac_zaman".equals(ihlal.getConstraintName())) {
+                    throw new KayitZatenVarException(
+                            "Bu araç için aynı saatte aktif bir randevu zaten var.");
+                }
+            }
 
-    throw ex;
-}
+            throw ex;
+        }
     }
 
     @Override
