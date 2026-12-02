@@ -16,5 +16,20 @@ services:
       timeout: 3s
       retries: 10
 
+  # Tomcat üzerinde yayın: docker compose --profile tomcat up --build
+  uygulama:
+    profiles: ["tomcat"]
+    build: ./backend
+    container_name: service-appointment-tomcat
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-service_appointment}
+      DB_USERNAME: ${DB_USERNAME:-servis}
+      DB_PASSWORD: ${DB_PASSWORD:-servis}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
 volumes:
   postgres-data:

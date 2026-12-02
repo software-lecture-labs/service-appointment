@@ -6,17 +6,17 @@ Otomotiv yetkili servisleri için servis yönetim sistemi. Müşteriler araçlar
 
 ## Ekip
 
-İş modüllere göre bölünmüştür. Her üye kendi modüllerinin hem backend (API) hem frontend (ekran) tarafını geliştirir.
+İş modüllere göre bölünmüştür. Her üye kendi modüllerinin backend (API) tarafını geliştirir.
 
 | Üye | Modüller |
 |---|---|
 | Gökçe Su Aksoy | Parça (stok), İş Emri, Fatura, iş emri kapatma transaction'ı |
-| Sevinç Sude Eker | Müşteri, Araç, Randevu, frontend iskeleti, giriş ve roller |
+| Sevinç Sude Eker | Müşteri, Araç, Randevu |
 
 ## Teknolojiler
 
 **Backend:** Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL, Flyway, springdoc (Swagger), Testcontainers
-**Frontend:** Spring Boot + Thymeleaf + Bootstrap _(geliştirme aşamasında)_
+**Arayüz:** Ayrı bir ön yüz yoktur. API, Swagger UI (`/swagger-ui.html`) üzerinden tarayıcıdan denenebilir.
 **Application Server:** Apache Tomcat (WAR deploy)
 
 ## Teknoloji seçimleri ve gerekçeleri
@@ -33,9 +33,8 @@ Her teknolojiyi projenin gerçek ihtiyacına göre seçtik. Seçtiğimiz her ara
 | **Apache Tomcat** (WAR) | Hocanın istediği "Application Server üzerinden yayın" şartını karşılıyor. Hafif, yaygın ve ücretsiz. | WildFly gibi tam bir Jakarta EE sunucusunun sunduğu bazı özellikler (EJB, JMS) yok. Bu projede bunlara ihtiyacımız yok. |
 | **Docker / Docker Compose** | Veritabanını tek komutla ve herkesin bilgisayarında aynı sürümle çalıştırıyor. "Bende çalışıyordu" sorununu azaltıyor. | Docker Desktop'ın kurulu ve açık olması gerekiyor, bilgisayarda ek bellek tüketiyor. |
 | **Testcontainers** | Entegrasyon testleri sahte bir veritabanında değil, canlıdaki ile aynı PostgreSQL sürümünde çalışıyor. | Testler daha yavaş çalışıyor ve Docker gerektiriyor. |
-| **springdoc (Swagger UI)** | API dokümantasyonu koddan otomatik üretiliyor. Frontend ve backend aynı API sözleşmesine bakıyor. | Canlı ortamda herkese açık bırakılırsa API'nin yapısını dışarıya gösterir. Canlıda kapatılması veya korunması gerekir. |
+| **springdoc (Swagger UI)** | API dokümantasyonu koddan otomatik üretiliyor ve tarayıcıdan denenebiliyor. Ayrı bir ön yüz olmadığı için API'yi göstermenin ana yolu bu. | Canlı ortamda herkese açık bırakılırsa API'nin yapısını dışarıya gösterir. Canlıda kapatılması veya korunması gerekir. |
 | **Lombok** | Getter ve constructor gibi tekrar eden kodları azaltıyor. | Derleme zamanında kod ürettiği için IDE'de eklentisinin kurulu olması gerekiyor. |
-| **Thymeleaf + Bootstrap** | Frontend'i ayrı bir JavaScript projesi kurmadan Java ile yazmamızı sağlıyor. Bootstrap, CSS yazmadan düzgün görünen sayfalar sunuyor. | React gibi tek sayfalık uygulamalar kadar etkileşimli değil. Her işlemde sayfa sunucuda yeniden üretiliyor. |
 
 ### Loglama politikası
 
@@ -57,6 +56,8 @@ Stack trace yalnızca ERROR seviyesinde basılır. Beklenen hatalarda stack trac
 | **Elasticsearch / ELK** | Bu projenin log hacmi küçük. Elasticsearch ayrı bir küme, ciddi bellek ve depolama ister. Bilinçsiz loglama yapılırsa bu limitler hızla aşılabilir ve maliyet artar. Bizim için Spring Boot'un varsayılan loglaması (SLF4J + Logback ile konsol ve dosya) yeterli. Arama ihtiyacını da PostgreSQL sorguları karşılıyor. |
 | **Redis (önbellek)** | Veri hacmi ve trafik düşük. Önbellek eklemek, önbellekteki verinin eskimesi (tutarlılık) gibi ek bir sorun getirir. |
 | **Kafka / RabbitMQ** | Modüller aynı uygulama içinde ve senkron çalışıyor. Mesaj kuyruğu, ihtiyacımız olmayan bir altyapı ve işletim yükü getirir. |
+| **Ön yüz (Thymeleaf / React)** | Dönem projesinin kriterleri arasında yok ve elimizdeki süre sınırlı. Süreyi transactional işleme, testlere, statik kod analizine ve Application Server yayınına ayırmayı seçtik. Gerekirse API, Swagger UI üzerinden denenebilir. |
+| **Giriş ve yetkilendirme (Spring Security)** | Dönem projesinin kriterleri arasında yok. Süreyi transactional işleme, testlere, statik kod analizine ve Application Server yayınına ayırmayı seçtik. API şu an kimlik doğrulaması istemez, canlıya alınacaksa eklenmesi gerekir. |
 | **Mikroservis mimarisi** | İki kişilik ekip ve tek bir iş alanı için gereksiz karmaşıklık. Katmanlı bir monolit, transaction'ı tek veritabanında güvenle yönetmemizi sağlıyor. Mikroservislerde aynı işlem dağıtık transaction gerektirirdi. |
 
 ## Çalışma düzeni (Git)
@@ -76,7 +77,6 @@ feature/*  →  develop  →  main
 ```
 service-appointment/
 ├── backend/            Spring Boot REST API
-├── frontend/           Web arayüzü
 ├── docker-compose.yml  Yerel geliştirme ortamı (PostgreSQL)
 └── README.md
 ```
@@ -96,6 +96,34 @@ controller  →  service (arayüz + implementasyon)  →  repository  →  Postg
 - **repository:** Spring Data JPA ile veri erişimi.
 - **exception:** Uygulamaya özel hatalar ve tek tip hata yanıtı.
 
+### Neden katmanlı mimari?
+
+**Seçtik, çünkü:** iş akışı net ve CRUD ağırlıklı (randevu, iş emri, stok, fatura). Katmanlı yapı iki kişilik ekipte işi modüllere bölmeyi kolaylaştırdı: her katmanın sorumluluğu belli, ekip üyeleri birbirinin dosyasına dokunmadan çalışabiliyor. Transaction sınırı service katmanında olduğu için iş emrini kapatma gibi çok adımlı işlemler tek yerde ve tek transaction'da yönetiliyor. Spring Boot de bu yapıyı doğrudan destekliyor.
+
+**Değerlendirdiğimiz alternatifler:**
+
+| Alternatif | Neden seçmedik |
+|---|---|
+| **Heksagonal (ports and adapters) mimari** | Alan mantığını dış dünyadan tamamen ayırmak için güçlü, ama bu projede dış sistem çeşitliliği yok (tek veritabanı, tek REST arayüzü). Ek port/adapter sınıfları faydadan çok kod ve öğrenme yükü getirirdi. |
+| **Tek katman (controller doğrudan repository'yi çağırır)** | Küçük projede en hızlısı, ama iş kuralları ve transaction sınırı controller'a dağılır, birim test için HTTP katmanı gerekir. |
+| **Mikroservis** | İki kişilik ekip ve tek iş alanı için gereksiz karmaşıklık. Aynı işlem dağıtık transaction gerektirirdi (ayrıntı "Bilerek kullanmadıklarımız" bölümünde). |
+
+**Bedeli:** Katmanlar arası dönüşüm (entity ↔ DTO) için ek kod yazılıyor. Service katmanı büyürse içinde çok fazla iş kuralı toplanabilir; bunu entity'lerin kendi kurallarını kendisinin denetlemesiyle (örneğin `Parca` stoğu eksiye düşürmez) dengelemeye çalışıyoruz.
+
+## SOLID ilkeleri
+
+Her ilke için projeden gerçek bir örnek veriyoruz. Uymadığımız ya da zayıf kaldığımız yeri de açıkça yazdık.
+
+| İlke | Projedeki karşılığı |
+|---|---|
+| **S: Tek sorumluluk** | Her sınıf tek iş yapar. `ParcaServiceImpl` iş kurallarını yürütür, `ParcaMapper` entity ↔ DTO dönüşümünü, `ParcaRepository` veri erişimini, `GlobalExceptionHandler` hataları HTTP yanıtına çevirmeyi üstlenir. Controller'da iş kuralı yoktur. |
+| **O: Açık/kapalı** | Yeni bir hata türü eklemek için `GlobalExceptionHandler`'ı değiştirmek gerekmez. Tüm uygulama hataları `UygulamaException` sınıfından türer ve kendi HTTP durumunu ve hata kodunu taşır (örneğin `KayitBulunamadiException`, `YetersizStokException`). Yeni bir alt sınıf yazmak yeterlidir. |
+| **L: Liskov yerine geçme** | Projede kalıtım bilerek az kullanılır. Tek gerçek kalıtım hiyerarşisi `UygulamaException` ve alt sınıflarıdır. `GlobalExceptionHandler`, hangi alt sınıf gelirse gelsin `UygulamaException` olarak işler ve davranışı bozulmaz. Entity'ler arasında kalıtım yoktur, bu ilkenin ihlal edilebileceği başka bir yer yoktur. |
+| **I: Arayüz ayırma** | Her modülün kendine ait küçük bir service arayüzü vardır (`ParcaService`, `MusteriService`, `AracService`, `RandevuService`). Bir controller yalnızca kendi modülünün arayüzüne bağlıdır, kullanmadığı metotları görmez. |
+| **D: Bağımlılığı tersine çevirme** | Controller'lar somut sınıfa değil service arayüzüne bağlıdır. Bağımlılıklar constructor ile verilir (alan enjeksiyonu yok). Bu sayede `ParcaServiceImplTest` servisi Spring ve veritabanı olmadan, sahte repository ile test edebilir. |
+
+**Zayıf kaldığımız yer:** Service arayüzlerinin tek bir implementasyonu var. Arayüz ayrımı şu an esnekliği değil, test edilebilirliği ve bağımlılık yönünü sağlıyor; ikinci bir implementasyon yazmayı gerektiren bir ihtiyacımız çıkmadı.
+
 ## Çalıştırma
 
 Gereksinimler: Java 21, Docker. Maven kurmanız gerekmez, projede Maven Wrapper (`mvnw`) bulunur.
@@ -113,6 +141,18 @@ cd backend
 - Sağlık kontrolü: http://localhost:8080/actuator/health
 
 Varsayılan veritabanı ayarları `.env.example` dosyasındadır. Değiştirmek için dosyayı `.env` olarak kopyalayın.
+
+### Tomcat üzerinde çalıştırma (Application Server)
+
+Uygulama bir WAR dosyası olarak paketlenir ve Apache Tomcat 11'e yayınlanır. Spring Boot 4 (Spring 7) Servlet 6.1 gerektirdiği için Tomcat 10 değil 11 kullanılır. Tek komut yeterlidir:
+
+```bash
+docker compose --profile tomcat up --build
+```
+
+`backend/Dockerfile` iki aşamalıdır: önce Maven ile WAR derlenir, sonra WAR `ROOT.war` adıyla Tomcat'in `webapps` klasörüne konur. Böylece uygulama `/` adresinde yayınlanır. Veritabanı bağlantısı `docker-compose.yml` içindeki ortam değişkenleriyle verilir. Adresler yukarıdakiyle aynıdır (`http://localhost:8080/swagger-ui.html`). Durdurmak için `docker compose --profile tomcat down`.
+
+`ServletInitializer` sınıfı, WAR'ın Tomcat içinde Spring'i başlatmasını sağlar. `spring-boot-starter-tomcat` bağımlılığı `provided` kapsamındadır: gömülü Tomcat WAR'a konmaz, sunucunun kendi Tomcat'i kullanılır.
 
 ## Testler
 
