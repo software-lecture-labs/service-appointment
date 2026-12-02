@@ -28,7 +28,7 @@ Her teknolojiyi projenin gerçek ihtiyacına göre seçtik. Seçtiğimiz her ara
 | **Spring Boot** | Java ekosisteminde REST API, veritabanı erişimi, doğrulama ve transaction yönetimini hazır sunuyor. Kurumsal projelerde yaygın kullanılıyor. | Arka planda çok şey otomatik çalıştığı için ne yaptığını bilmeden kullanmak hatalara yol açabilir. Uygulamanın açılış süresi ve bellek kullanımı sade bir Java uygulamasından fazla. |
 | **PostgreSQL** (ilişkisel veritabanı) | Verimiz ilişkisel: müşteri → araç → iş emri → kalem → fatura. Stok düşümü ve faturalama gibi işlemlerin ya hep birlikte ya hiç gerçekleşmesi (ACID transaction) gerekiyor. Açık kaynak ve ücretsiz. | Ayrı bir sunucu olarak çalıştırılması, yedeklenmesi ve şemanın yönetilmesi gerekiyor. |
 | **Spring Data JPA / Hibernate** | Tekrar eden SQL kodunu azaltıyor, entity'ler üzerinden çalışmayı sağlıyor. | Yanlış kullanılırsa gereksiz sorgular üretebilir (N+1 problemi). Bu yüzden `open-in-view` kapalı, şemayı da Hibernate değil Flyway yönetiyor. |
-| **Flyway** | Veritabanı şemasının her değişikliği versiyonlu bir SQL dosyası olarak repoda duruyor. Herkesin veritabanı aynı şemaya sahip oluyor. | Çalıştırılmış bir migration dosyası sonradan değiştirilemez, düzeltme için yeni bir dosya yazmak gerekiyor. İki kişinin aynı versiyon numarasını kullanmaması gerekiyor (bizde Gökçe `V100+`, Sude `V200+`). |
+| **Flyway** | Veritabanı şemasının her değişikliği versiyonlu bir SQL dosyası olarak repoda duruyor. Herkesin veritabanı aynı şemaya sahip oluyor. | Çalıştırılmış bir migration dosyası sonradan değiştirilemez, düzeltme için yeni bir dosya yazmak gerekiyor. İki kişinin aynı versiyon numarasını kullanmaması gerekiyor. Kural: yeni her migration, `develop` dalındaki en büyük sürümden büyük bir numara alır. `V100`–`V205` başlangıçtaki modül aralıklarıdır (Gökçe `V1xx`, Sude `V2xx`); bundan sonra herkes sıradaki numarayı kullanır. Sebebi: Flyway, en son uygulanan sürümden küçük numaralı yeni bir migration'ı reddeder. |
 | **Optimistic locking** (`@Version`) | Aynı parçanın stoğunu aynı anda güncelleyen iki işlemden birinin değişikliğinin kaybolmasını engelliyor. Veritabanında kilit tutmadığı için performansı düşürmüyor. | Çakışma olursa işlem hata alır ve tekrar denenmesi gerekir. Çakışmanın sık olduğu yerlerde uygun değil. |
 | **Apache Tomcat** (WAR) | Hocanın istediği "Application Server üzerinden yayın" şartını karşılıyor. Hafif, yaygın ve ücretsiz. | WildFly gibi tam bir Jakarta EE sunucusunun sunduğu bazı özellikler (EJB, JMS) yok. Bu projede bunlara ihtiyacımız yok. |
 | **Docker / Docker Compose** | Veritabanını tek komutla ve herkesin bilgisayarında aynı sürümle çalıştırıyor. "Bende çalışıyordu" sorununu azaltıyor. | Docker Desktop'ın kurulu ve açık olması gerekiyor, bilgisayarda ek bellek tüketiyor. |
@@ -164,6 +164,22 @@ cd backend
 Entegrasyon testleri Testcontainers ile gerçek bir PostgreSQL üzerinde çalışır, bu yüzden Docker'ın açık olması gerekir.
 
 Aynı komut GitHub Actions üzerinde (`.github/workflows/ci.yml`) her pull request'te ve `develop`/`main`'e giden her push'ta otomatik çalışır. Testler kırmızıysa PR'ın "Checks" bölümünde görünür, böylece bozuk kod fark edilmeden birleşmez. Hata durumunda test raporları 7 gün boyunca indirilebilir.
+
+### Test kapsaması ve statik analiz
+
+`./mvnw verify` komutu JaCoCo ile test kapsama raporunu da üretir: `backend/target/site/jacoco/jacoco.xml` (ve aynı klasörde `index.html`). Sonar bu raporu otomatik okur.
+
+Ölçüm (1 Aralık 2026, `develop` dalı, 339 test, hepsi geçti): satır kapsaması %96,6 (308/319), komut kapsaması %95,7, dal kapsaması %78,1. Eksik kalan yerlerin çoğu entity ve istek sınıflarındaki doğrulama dalları ile uygulama başlatma sınıflarıdır.
+
+Statik analizi yerelde denemek için Docker'da bir SonarQube çalıştırılıp tarama yapılabilir:
+
+```bash
+docker run -d --name sonarqube -p 9000:9000 sonarqube:community
+cd backend
+./mvnw verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<token>
+```
+
+Yerel SonarQube taramasında (JaCoCo eklenmeden önce, iş emri API dalıyla birlikte) Quality Gate geçti. Reliability, Security, Maintainability ve Security Review A, hata, güvenlik açığı, code smell ve hotspot 0 çıktı. Bu sonuç ilgili tarama anına aittir, kod değiştikçe yeniden ölçülmelidir.
 
 ## Transactional işlem
 
