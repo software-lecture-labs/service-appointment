@@ -114,10 +114,11 @@
 			</plugin>
 			<plugin>
 				<!-- Test kapsamasını ölçer. verify aşamasında target/site/jacoco/jacoco.xml üretir; Sonar bu raporu otomatik okur.
-				     Sürüm bilerek yazılmadı: spring-boot-starter-parent bu eklentinin sürümünü yönetir (şu an 0.8.16) ve Boot
-				     sürümüyle birlikte günceller. Burada ayrıca sabitlemek, Boot yükseltilince iki sürümü elle uyumlu tutmayı gerektirir. -->
+				     Sürüm bilerek sabit: Spring Boot bu eklentinin sürümünü yönetmiyor, sürüm yazılmazsa Maven o an en yeni olanı seçer
+				     ve build tekrarlanabilir olmaz. -->
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
 				<executions>
 					<execution>
 						<id>jacoco-agent</id>
