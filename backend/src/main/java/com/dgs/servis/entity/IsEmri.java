@@ -112,6 +112,20 @@ public class IsEmri {
 						() -> kalemler.add(new IsEmriKalem(this, parcaId, adet, fiyat)));
 	}
 
+	/**
+	 * İş emrini kapatır: durum {@code KAPANDI} olur, kapanış zamanı yazılır; bundan sonra parça eklenemez.
+	 * Yalnızca açık iş emri kapatılabilir; kapanmış veya iptal edilmiş olan tekrar kapatılamaz. Stok düşme ve
+	 * fatura kesme bu metodun işi değil, aynı transaction içinde servis tarafından yapılır.
+	 */
+	public void kapat(OffsetDateTime zaman) {
+		Objects.requireNonNull(zaman, "Kapanış zamanı boş olamaz");
+		if (durum != IsEmriDurumu.ACIK) {
+			throw new IsEmriDurumuUygunDegilException(id, durum.name(), "kapatılamaz");
+		}
+		this.durum = IsEmriDurumu.KAPANDI;
+		this.kapanisZamani = zaman;
+	}
+
 	/** Kalemlerin adet × birim fiyat toplamı. Kalem yoksa sıfırdır. */
 	public BigDecimal parcaTutari() {
 		return kalemler.stream()

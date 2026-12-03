@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -98,6 +99,25 @@ class ParcaRepositoryTest {
 		em.clear();
 
 		assertThat(repository.findById(kayitli.getId()).orElseThrow().getStokAdedi()).isEqualTo(7);
+	}
+
+	/**
+	 * Kilitleme sırası id sırası olmalı ki ters sırada parça isteyen iki işlem birbirini bekleyemesin (deadlock).
+	 * Bu test sıralama <b>sözleşmesini</b> sabitler: istenen sıra ve satırın fiziksel konumu ne olursa olsun sonuç
+	 * id sırasıyla gelir. Not: küçük bir tabloda PostgreSQL {@code ORDER BY} olmasa da çoğunlukla id sırasıyla
+	 * döndürdüğü için bu test sorgudaki sıralamanın kaldırılmasını tek başına yakalamaz; sıralamanın kasıtlı olduğu
+	 * {@code ParcaRepository} içindeki açıklamayla belgelidir.
+	 */
+	@Test
+	void kilitleyerekGetirHepsi_parcalariIstenenSiradanVeFizikselSiradanBagimsizIdSirasiylaDondurur() {
+		Parca ilk = repository.saveAndFlush(new Parca("A-1", "Ad", 1, BigDecimal.TEN));
+		Parca son = repository.saveAndFlush(new Parca("B-1", "Ad", 1, BigDecimal.TEN));
+		jdbc.update("UPDATE parca SET ad = 'Yeni' WHERE id = ?", ilk.getId());
+		em.clear();
+
+		List<Parca> sonuc = repository.kilitleyerekGetirHepsi(List.of(son.getId(), ilk.getId()));
+
+		assertThat(sonuc).extracting(Parca::getId).containsExactly(ilk.getId(), son.getId());
 	}
 
 }
