@@ -183,4 +183,21 @@ Yerel SonarQube taramasında (JaCoCo eklenmeden önce, iş emri API dalıyla bir
 
 ## Transactional işlem
 
-_(Geliştirme sürecinde eklenecek: iş emri kapatılırken stok düşümü, fatura oluşturma ve araç durumunun güncellenmesi tek transaction içinde yapılır. Herhangi bir adım başarısız olursa tüm işlem geri alınır.)_
+Projedeki transactional işlem **iş emrini kapatmaktır** (`IsEmriService.kapat`, `POST /api/is-emirleri/{id}/kapat`). Üç adım tek bir veritabanı transaction'ı içinde yapılır:
+
+1. İş emri kapalı duruma geçer.
+2. İş emrindeki her kalemin parça stoğu adedi kadar düşülür.
+3. Fatura kesilir (parça tutarı + işçilik ücreti).
+
+Herhangi bir adım başarısız olursa (örneğin bir parçanın stoğu yetersizse) hiçbiri kalıcı olmaz: stoklar, iş emri ve fatura işlem öncesindeki hâlinde kalır.
+
+**Eşzamanlı isteklere karşı:**
+- İş emri satırı `SELECT ... FOR UPDATE` ile kilitlenir. Aynı iş emri aynı anda iki kez kapatılmak istenirse ikincisi bekler, ilkinin kapattığını görür ve reddedilir. Faturada `is_emri_id` için `UNIQUE` kısıtı da son güvence olarak durur.
+- Parçalar `id` sırasıyla kilitlenir. İki iş emri aynı parçaları ters sırada istese de deadlock oluşmaz.
+- Stok eksiye düşemez. İki iş emri aynı son stoğu isterse biri başarılı olur, diğeri "yetersiz stok" (409) alır.
+
+**Bilerek yapmadıklarımız:**
+- Parça iş emrine eklenirken stok düşülmez ve kontrol edilmez. Stok yalnızca iş emri kapanırken düşer. Bu yüzden stoktan fazla parça eklenebilir, kapatma anında 409 döner. Böylece iş emri açıkken stok boşuna bloke edilmez.
+- Fatura numarası (`F-<yıl>-<6 hane>`) bir veritabanı sırasından üretilir. İşlem geri alınırsa numarada boşluk kalabilir, numaralar ardışık olmak zorunda değildir.
+
+Bu davranışlar `IsEmriKapatmaIntegrationTest` ile gerçek PostgreSQL üzerinde sınanır: geri alma, ikinci kapatmanın reddi, aynı iş emrinin eşzamanlı kapatılması, aynı son stoğu isteyen iki iş emri ve ters sırada parça isteyen iş emirleri. Deadlock testi bir duman testidir; parça kilitleme sırasının doğruluğu ayrıca `ParcaRepository` testiyle sabitlenmiştir.
